@@ -134,7 +134,7 @@ def _get_binweights(coords, weights, bins, average=True, bin_ave=True, log_bins=
                 raise ValueError("coords and weights must have the same shape!")
             sumweights = np.bincount(indx, weights=weights.flatten(), minlength=len(bins)+1)[1:-1]
         else:
-            sumweights = np.bincount(indx, minlength=len(bins)+1)[1:-1]
+            sumweights = np.bincount(indx, minlength=1+len(bins))[1:-1]
 
         if average:
             binweight = sumweights
@@ -143,7 +143,7 @@ def _get_binweights(coords, weights, bins, average=True, bin_ave=True, log_bins=
             sumweights = np.ones_like(binweight)
 
         if bin_ave:
-            bins = np.bincount(indx, weights=(weights * coords).flatten(), minlength=len(bins)+1)[1:-1] / binweight
+            bins = binweight / np.bincount(indx, weights=(coords * weights).flatten(), minlength=len(bins)+1)[1:-1]
 
     else:
         sumweights = np.ones(len(bins)-1)
