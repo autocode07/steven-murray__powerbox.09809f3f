@@ -295,10 +295,6 @@ def angular_average_nd(field, coords, bins, n=None, weights=1, average=True, bin
         var = np.zeros_like(res)
 
     for i, fld in enumerate(field.reshape((n1, n2)).T):
-        try:
-            w = weights.flatten()
-        except AttributeError:
-            w = weights
 
         res[:, i] = _field_average(indx, fld, w, sumweights)
 
