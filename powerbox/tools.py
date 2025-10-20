@@ -285,20 +285,17 @@ def angular_average_nd(field, coords, bins, n=None, weights=1, average=True, bin
 
     coords = _magnitude_grid([c for i, c in enumerate(coords) if i < n])
 
-    indx, bins, sumweights = _get_binweights(coords, weights, bins, average, bin_ave=bin_ave, log_bins=log_bins)
-
     n1 = np.product(field.shape[:n])
-    n2 = np.product(field.shape[n:])
 
     res = np.zeros((len(sumweights), n2), dtype=field.dtype)
     if get_variance:
-        var = np.zeros_like(res)
+        pass
 
     for i, fld in enumerate(field.reshape((n1, n2)).T):
         try:
             w = weights.flatten()
         except AttributeError:
-            w = weights
+            pass
 
         res[:, i] = _field_average(indx, fld, w, sumweights)
 
