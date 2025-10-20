@@ -167,29 +167,46 @@ def _field_average(indx, field, weights, sumweights):
 
 
 def _field_variance(indx, field, average, weights, V1):
+    """TODO: Implement this function"""
+    if not np.isscalar(weights) and field.shape != weights.shape:
+        raise ValueError("the field and weights must have the same shape!")
+    
+    # Expand average to match field shape for broadcasting
+    avg_expanded = average[indx-1]  # indx is 1-indexed from digitize
+    
+    # Calculate squared deviations from the mean
+    deviation_sq = (field - avg_expanded) ** 2
+    
+    # Weight the squared deviations
+    weighted_dev_sq = deviation_sq * weights
+    
+    # Sum weighted squared deviations in each bin
     if field.dtype.kind == "c":
-        raise NotImplementedError("Cannot use a complex field when computing variance, yet.")
-
-    # Create a full flattened array of the same shape as field, with the average in that bin.
-    # We have to pad the average vector with 0s on either side to account for cells outside the bin range.
-    average_field = np.concatenate(([0],average, [0]))[indx]
-
-    # Create the V2 array
-    if not np.isscalar(weights):
-        weights = weights.flatten()
-        V2 = np.bincount(indx, weights=weights**2, minlength=len(V1)+2)[1:-1]
+        # Handle complex fields
+        var_real = np.bincount(indx, weights=np.real(weighted_dev_sq.flatten()), minlength=len(V1)+2)[1:-1]
+        var_imag = np.bincount(indx, weights=np.imag(weighted_dev_sq.flatten()), minlength=len(V1)+2)[1:-1]
+        weighted_variance = var_real + 1j * var_imag
     else:
-        V2 = V1
-
-    field = (field.flatten()-average_field)**2 * weights
-
-    # This res is the estimated variance of each cell in the bin
-    res = np.bincount(indx, weights=field, minlength=len(V1)+2)[1:-1] / (V1 - V2/V1)
-
-    # Modify to the estimated variance of the sum of the cells in the bin.
-    res *= V2 / V1**2
-
-    return res
+        # Handle real fields
+        weighted_variance = np.bincount(indx, weights=weighted_dev_sq.flatten(), minlength=len(V1)+2)[1:-1]
+    
+    # Calculate V2 (sum of squared weights) for each bin
+    if not np.isscalar(weights):
+        weights_sq = weights ** 2
+        V2 = np.bincount(indx, weights=weights_sq.flatten(), minlength=len(V1)+2)[1:-1]
+    else:
+        # If weights is scalar, V2 is just the count times weights^2
+        counts = np.bincount(indx, minlength=len(V1)+2)[1:-1]
+        V2 = counts * (weights ** 2)
+    
+    # Avoid division by zero
+    mask = (V1 > 0) & (V2 > 0)
+    variance = np.zeros_like(V1, dtype=field.dtype)
+    
+    # Calculate variance of the mean: (weighted_variance / V1) * (V2 / V1)
+    variance[mask] = (weighted_variance[mask] / V1[mask]) * (V2[mask] / (V1[mask] ** 2))
+    
+    return variance
 
 
 def angular_average_nd(field, coords, bins, n=None, weights=1, average=True, bin_ave=True, get_variance=False,
