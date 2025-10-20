@@ -265,14 +265,8 @@ def _set_left_edge(left_edge, axes, L):
 
 
 def _retfunc(ft, freq, axes, ret_cubegrid):
-    if not ret_cubegrid:
-        return ft, freq
-    else:
-        grid = freq[0] ** 2
-        for i in range(1, len(axes)):
-            grid = np.add.outer(grid, freq[i] ** 2)
-
-        return ft, freq, np.sqrt(grid)
+    """TODO: Implement this function"""
+    pass
 
 
 def fftshift(x, *args, **kwargs):
