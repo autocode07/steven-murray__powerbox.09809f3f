@@ -196,14 +196,6 @@ class PowerBox(object):
 
         return dk
 
-    def power_array(self):
-        "The Power Spectrum (volume normalised) at `self.k`"
-        k = self.k()
-        mask = k != 0
-        # Re-use the k array to conserve memory
-        k[mask] = self.pk(k[mask])
-        return k
-
     def delta_k(self):
         "A realisation of the delta_k, i.e. the gaussianised square root of the power spectrum (i.e. the Fourier co-efficients)"
         p = self.power_array()
