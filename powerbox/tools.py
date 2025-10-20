@@ -192,8 +192,8 @@ def _field_variance(indx, field, average, weights, V1):
     return res
 
 
-def angular_average_nd(field, coords, bins, n=None, weights=1, average=True, bin_ave=True, get_variance=False,
-                       log_bins=False):
+def angular_average_nd(field, coords, bins, n=None, weights=1, average=True,
+    bin_ave=True, get_variance=False, log_bins=False):
     """
     Average the first n dimensions of a given field within radial bins.
 
@@ -274,41 +274,80 @@ def angular_average_nd(field, coords, bins, n=None, weights=1, average=True, bin
     >>> plt.plot(avbins, np.exp(-avbins**2), label="Input Function")
     >>> plt.plot(avbins, avgfunc[:,0], label="Averaged Function")
     """
+    # If n is not specified, use all dimensions
     if n is None:
         n = len(coords)
-
-    if len(coords) != len(field.shape):
-        raise ValueError("coords should be a list of arrays, one for each dimension.")
-
-    if n == len(coords):
-        return angular_average(field, coords, bins, weights, average, bin_ave, get_variance, log_bins=log_bins)
-
-    coords = _magnitude_grid([c for i, c in enumerate(coords) if i < n])
-
-    indx, bins, sumweights = _get_binweights(coords, weights, bins, average, bin_ave=bin_ave, log_bins=log_bins)
-
-    n1 = np.product(field.shape[:n])
-    n2 = np.product(field.shape[n:])
-
-    res = np.zeros((len(sumweights), n2), dtype=field.dtype)
-    if get_variance:
-        var = np.zeros_like(res)
-
-    for i, fld in enumerate(field.reshape((n1, n2)).T):
-        try:
-            w = weights.flatten()
-        except AttributeError:
-            w = weights
-
-        res[:, i] = _field_average(indx, fld, w, sumweights)
-
-        if get_variance:
-            var[:, i] = _field_variance(indx, fld, res[:,i], w, sumweights)
-
-    if not get_variance:
-        return res.reshape((len(sumweights),) + field.shape[n:]), bins
+    
+    # Use only the first n coordinates to create the magnitude grid
+    coords_to_avg = coords[:n]
+    mag_coords = _magnitude_grid(coords_to_avg)
+    
+    # Get the shape of the field
+    field_shape = field.shape
+    
+    # Shape for averaging: combine first n dimensions, keep rest separate
+    avg_shape = np.prod(field_shape[:n])
+    remaining_shape = field_shape[n:]
+    
+    # Reshape field for processing
+    if len(remaining_shape) > 0:
+        field_reshaped = field.reshape(avg_shape, *remaining_shape)
+        num_remaining = np.prod(remaining_shape)
     else:
-        return res.reshape((len(sumweights),) + field.shape[n:]), bins, var
+        field_reshaped = field.reshape(avg_shape)
+        num_remaining = 1
+    
+    # Handle weights - they should match the first n dimensions
+    if not np.isscalar(weights):
+        if weights.shape != field_shape[:n]:
+            raise ValueError("weights must have the same shape as the first n dimensions of field!")
+        weights_flat = weights.flatten()
+    else:
+        weights_flat = weights
+    
+    # Get bin information
+    indx, bins_out, sumweight = _get_binweights(mag_coords, weights_flat, bins, average, bin_ave=bin_ave, log_bins=log_bins)
+    
+    if np.any(sumweight==0):
+        warnings.warn("One or more radial bins had no cells within it.")
+    
+    # Initialize output arrays
+    if len(remaining_shape) > 0:
+        result_shape = (len(bins_out),) + remaining_shape
+        result = np.zeros(result_shape, dtype=field.dtype)
+        if get_variance:
+            var_result = np.zeros(result_shape, dtype=np.float64)
+    else:
+        result = np.zeros(len(bins_out), dtype=field.dtype)
+        if get_variance:
+            var_result = np.zeros(len(bins_out), dtype=np.float64)
+    
+    # Process each slice of the remaining dimensions
+    if len(remaining_shape) > 0:
+        for i in range(num_remaining):
+            # Get the multi-dimensional index
+            idx = np.unravel_index(i, remaining_shape)
+            
+            # Extract the field slice
+            field_slice = field_reshaped[:, idx] if len(idx) > 1 else field_reshaped[:, i]
+            
+            # Average this slice
+            res = _field_average(indx, field_slice, weights_flat, sumweight)
+            result[(slice(None),) + idx] = res
+            
+            if get_variance:
+                var = _field_variance(indx, field_slice, res, weights_flat, sumweight)
+                var_result[(slice(None),) + idx] = var
+    else:
+        # No remaining dimensions, process the whole field
+        result = _field_average(indx, field.flatten(), weights_flat, sumweight)
+        if get_variance:
+            var_result = _field_variance(indx, field.flatten(), result, weights_flat, sumweight)
+    
+    if get_variance:
+        return result, bins_out, var_result
+    else:
+        return result, bins_out
 
 
 def get_power(deltax, boxlength, deltax2=None, N=None, a=1., b=1., remove_shotnoise=True,
