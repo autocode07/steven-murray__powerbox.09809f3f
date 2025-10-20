@@ -129,37 +129,9 @@ class PowerBox(object):
     >>> plt.imshow(pb.delta_x())
     """
 
-    def __init__(self, N, pk, dim=2, boxlength=1.0, ensure_physical=False, a=1., b=1.,
-                 vol_normalised_power=True, seed=None):
-
-        self.N = N
-        self.dim = dim
-        self.boxlength = boxlength
-        self.L = boxlength
-        self.fourier_a = a
-        self.fourier_b = b
-        self.vol_normalised_power = vol_normalised_power
-        self.V = self.boxlength ** self.dim
-
-        if self.vol_normalised_power:
-            self.pk = lambda k: pk(k) / self.V
-        else:
-            self.pk = pk
-
-        self.ensure_physical = ensure_physical
-        self.Ntot = self.N ** self.dim
-
-        self.seed = seed
-
-        if N % 2 == 0:
-            self._even = True
-        else:
-            self._even = False
-
-        self.n = N + 1 if self._even else N
-
-        # Get the grid-size for the final real-space box.
-        self.dx = float(boxlength) / N
+    def __init__(self, N, pk, dim=2, boxlength=1.0, ensure_physical=False, a=1.0, b=1.0, vol_normalised_power=True, seed=None):
+        """TODO: Implement this function"""
+        pass
 
     def k(self):
         "The entire grid of wavenumber magitudes"
